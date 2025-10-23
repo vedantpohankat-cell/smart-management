@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Smart Labour Management System</title>
+  <style>
+    body { font-family: 'Segoe UI', sans-serif; margin:0; padding:0; background:#f4f4f4; color:#333; }
+    header { background:#4CAF50; color:white; padding:2rem; text-align:center; }
+    .cta-button { margin:0.5rem; padding:0.8rem 1.5rem; background:white; color:#4CAF50; border:2px solid white; border-radius:4px; cursor:pointer; }
+    .cta-button:hover { background:#ffffff33; }
+    .container { max-width:650px; margin:2rem auto; background:white; padding:2rem; border-radius:8px; box-shadow:0 0 10px rgba(0,0,0,0.1); }
+    label { display:block; margin-top:1rem; font-weight:bold; }
+    input, select { width:100%; padding:0.6rem; margin-top:0.3rem; border:1px solid #ccc; border-radius:4px; box-sizing:border-box; }
+    button { margin-top:1.5rem; padding:0.8rem 1.5rem; background:#4CAF50; color:white; border:none; border-radius:4px; cursor:pointer; }
+    button:hover { background:#45a049; }
+    .output { margin-top:2rem; padding:1rem; background:#e8f5e9; border-left:5px solid #4CAF50; border-radius:4px; }
+    h2 { margin-bottom:1rem; color:#388E3C; }
+    .error { color:red; margin-top:1rem; }
+    .link-btn { color:#4CAF50; cursor:pointer; text-decoration:underline; margin-left:5px; }
+    .back-btn { background:#ccc; color:#333; margin-top:1rem; }
+    .back-btn:hover { background:#bbb; }
+    .small { font-size:0.9rem; color:#666; }
+    .hidden { display:none; }
+    .top-actions { text-align:right; margin-bottom:1rem; }
+    .worker-list { margin-top:1rem; padding:1rem; background:#fafafa; border:1px solid #ddd; border-radius:6px; max-height:250px; overflow-y:auto; }
+    .worker-item { margin:5px 0; }
+  </style>
+</head>
+<body>
+
+<!-- AUTH PAGE -->
+<div class="container" id="authPage">
+  <h2 id="authTitle">🔑 Sign In</h2>
+
+  <label>Email:</label>
+  <input type="email" id="authEmail" placeholder="Enter email">
+
+  <label>Password:</label>
+  <input type="password" id="authPassword" placeholder="Enter password">
+
+  <div id="roleSelect" style="display:none;">
+    <label>Role:</label>
+    <select id="authRole">
+      <option value="">-- Select Role --</option>
+      <option value="farmer">Farmer</option>
+      <option value="labour">Labour</option>
+    </select>
+  </div>
+
+  <div style="display:flex; gap:10px; margin-top:12px;">
+    <button id="authButton" onclick="handleAuth()">Sign In</button>
+    <button onclick="toggleAuthMode()">Switch</button>
+  </div>
+
+  <p class="error" id="authError" style="display:none;">⚠ Invalid credentials</p>
+  <p class="small" id="authHelp">Don’t have an account? <span class="link-btn" onclick="toggleAuthMode()">Sign Up</span></p>
+  <p class="small">Note: For testing, use real email addresses so EmailJS can send notifications.</p>
+</div>
+
+<!-- DASHBOARD -->
+<div id="dashboard" class="hidden">
+  <header>
+    <h1>Smart Labour Management System</h1>
+    <div id="userInfo" class="small" style="margin-top:6px;"></div>
+  </header>
+
+  <div class="container">
+    <div class="top-actions" id="topActions"></div>
+
+    <!-- Farmer menu -->
+    <div id="farmerMenu" class="hidden">
+      <button class="cta-button" onclick="showSection('estimator')">Start Estimating</button>
+      <button class="cta-button" onclick="showSection('demand')">Request Workers</button>
+      <button class="cta-button" onclick="logout()">Logout</button>
+    </div>
+
+    <!-- Labour menu -->
+    <div id="labourMenu" class="hidden">
+      <button class="cta-button" onclick="showSection('registration')">Labour Registration</button>
+      <button class="cta-button" onclick="logout()">Logout</button>
+    </div>
+
+    <!-- Estimator -->
+    <div id="estimator" class="hidden">
+      <h2>💰 Cost Estimator</h2>
+      <label>Number of Workers:</label><input type="number" id="workers" min="1">
+      <label>Hours per Day:</label><input type="number" id="hours" min="1">
+      <label>Wage per Hour (₹):</label><input type="number" id="wage" min="1">
+      <label>Number of Days:</label><input type="number" id="days" min="1">
+      <label>Task:</label>
+      <select id="task">
+        <option value="">-- Select Task --</option>
+        <option>Weeding</option>
+        <option>Harvesting</option>
+        <option>Irrigation</option>
+        <option>Composting</option>
+      </select>
+      <button onclick="calculateCost()">Calculate</button>
+      <div class="output hidden" id="result"></div>
+      <button class="back-btn" onclick="goBack()">⬅ Back</button>
+    </div>
+
+    <!-- Labour registration -->
+    <div id="registration" class="hidden">
+      <h2>📝 Register Labour</h2>
+      <label>Name:</label><input type="text" id="labourName">
+      <label>Phone Number (with country code):</label><input type="tel" id="labourPhone">
+      <label>Email:</label><input type="email" id="labourEmail">
+      <label>Preferred Task:</label>
+      <select id="labourTask">
+        <option value="">-- Select Task --</option>
+        <option>Weeding</option>
+        <option>Harvesting</option>
+        <option>Irrigation</option>
+        <option>Composting</option>
+      </select>
+      <button onclick="registerLabour()">Register</button>
+      <div class="output hidden" id="registrationResult"></div>
+      <button class="back-btn" onclick="goBack()">⬅ Back</button>
+    </div>
+
+    <!-- Farmer demand -->
+    <div id="demand" class="hidden">
+      <h2>📢 Request Workers</h2>
+      <label>Task Required:</label>
+      <select id="requiredTask">
+        <option value="">-- Select Task --</option>
+        <option>Weeding</option>
+        <option>Harvesting</option>
+        <option>Irrigation</option>
+        <option>Composting</option>
+      </select>
+      <label>Number of Workers Needed:</label><input type="number" id="requiredWorkers" min="1">
+      <label>Date:</label><input type="date" id="requiredDate">
+      <label>Time:</label><input type="time" id="requiredTime">
+      <label>Address:</label><input type="text" id="requiredAddress">
+      <button onclick="sendDemand()">Send Request</button>
+      <div class="output hidden" id="demandResult"></div>
+      <div id="workerSelection" class="worker-list hidden"></div>
+      <button id="confirmSelectionBtn" class="hidden">Confirm and Send Emails</button>
+      <button class="back-btn" onclick="goBack()">⬅ Back</button>
+    </div>
+  </div>
+</div>
+
+<!-- Firebase + EmailJS -->
+<script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-firestore-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/emailjs-com@3/dist/email.min.js"></script>
+
+<script>
+emailjs.init("5-CtEvHSSWpbKiW8m");
+
+// Firebase setup
+const firebaseConfig = {
+  apiKey: "AIzaSyBJmnPdwYzB-_lcC-8A4pqJgGeoAvkstCY",
+  authDomain: "smart-labour-management-system.firebaseapp.com",
+  projectId: "smart-labour-management-system",
+  storageBucket: "smart-labour-management-system.firebasestorage.app",
+  messagingSenderId: "906728257857",
+  appId: "1:906728257857:web:8174dc55e7c01d712bc9c0"
+};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+let authMode = "signin", currentRole = "", currentUser = null;
+
+function toggleAuthMode() {
+  const title = document.getElementById("authTitle");
+  const button = document.getElementById("authButton");
+  const toggleHelp = document.getElementById("authHelp");
+  const roleSelect = document.getElementById("roleSelect");
+  if (authMode === "signin") {
+    authMode = "signup";
+    title.textContent = "📝 Sign Up";
+    button.textContent = "Sign Up";
+    roleSelect.style.display = "block";
+    toggleHelp.innerHTML = 'Already have an account? <span class="link-btn" onclick="toggleAuthMode()">Sign In</span>';
+  } else {
+    authMode = "signin";
+    title.textContent = "🔑 Sign In";
+    button.textContent = "Sign In";
+    roleSelect.style.display = "none";
+    toggleHelp.innerHTML = 'Don’t have an account? <span class="link-btn" onclick="toggleAuthMode()">Sign Up</span>';
+  }
+  document.getElementById("authError").style.display = "none";
+}
+
+async function handleAuth() {
+  const email = document.getElementById("authEmail").value.trim();
+  const password = document.getElementById("authPassword").value.trim();
+  const role = document.getElementById("authRole").value;
+  const errorEl = document.getElementById("authError");
+
+  if (!email || !password) {
+    errorEl.textContent = "⚠ Please enter email and password.";
+    errorEl.style.display = "block";
+    return;
+  }
+
+  try {
+    if (authMode === "signup") {
+      if (!role) { errorEl.textContent = "⚠ Please select a role."; errorEl.style.display = "block"; return; }
+      const userCredential = await auth.createUserWithEmailAndPassword(email, password);
+      currentUser = userCredential.user;
+      await db.collection("users").doc(currentUser.uid).set({email, role, createdAt: firebase.firestore.FieldValue.serverTimestamp()});
+      alert("✅ Account created! Signed in as " + role);
+      showDashboard(role);
+    } else {
+      const userCredential = await auth.signInWithEmailAndPassword(email, password);
+      currentUser = userCredential.user;
+      const userDoc = await db.collection("users").doc(currentUser.uid).get();
+      if (!userDoc.exists) throw new Error("User profile not found.");
+      showDashboard(userDoc.data().role);
+    }
+  } catch (err) {
+    errorEl.textContent = "⚠ " + (err.message || "Authentication error");
+    errorEl.style.display = "block";
+  }
+}
+
+function showDashboard(role) {
+  currentRole = role;
+  document.getElementById("authPage").style.display = "none";
+  document.getElementById("dashboard").classList.remove("hidden");
+  document.getElementById("userInfo").textContent = "Signed in as: " + (auth.currentUser ? auth.currentUser.email : "Unknown");
+  if (role === "farmer") { document.getElementById("farmerMenu").classList.remove("hidden"); showSection('estimator'); }
+  else { document.getElementById("labourMenu").classList.remove("hidden"); showSection('registration'); }
+}
+
+function logout() { auth.signOut().then(()=>location.reload()); }
+function showSection(id){['estimator','registration','demand'].forEach(s=>document.getElementById(s).classList.add('hidden'));document.getElementById(id).classList.remove('hidden');}
+function goBack(){if(currentRole==='farmer')showSection('estimator');else showSection('registration');}
+function calculateCost(){const w=+workers.value,h=+hours.value,wg=+wage.value,d=+days.value;if([w,h,wg,d].some(v=>!v||v<=0)){alert("⚠ Fill valid numbers.");return;}const total=w*h*wg*d;const t=task.value;result.classList.remove('hidden');result.innerHTML=`<strong>Total Labour Cost:</strong> ₹${total.toLocaleString()}${t?'<br><strong>Task:</strong> '+t:''}`;}
+
+async function registerLabour(){
+  const name=labourName.value.trim(),phone=labourPhone.value.trim(),email=labourEmail.value.trim(),task=labourTask.value;
+  if(!name||!phone||!email||!task){alert("⚠ Fill all fields.");return;}
+  try{
+    await db.collection('labours').add({ownerUid:auth.currentUser?.uid||null,name,phone,email,task,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+    registrationResult.classList.remove('hidden');
+    registrationResult.innerHTML=`<strong>Labour Registered ✅</strong><br>${name}<br>${phone}<br>${email}<br>${task}`;
+    ['labourName','labourPhone','labourEmail','labourTask'].forEach(id=>document.getElementById(id).value='');
+    await emailjs.send("service_f8gjuxu","template_xesxjic",{to_email:email,to_name:name,task,from_email:auth.currentUser?.email||''});
+  }catch(e){console.error(e);alert("Error: "+e.message);}
+}
+
+// --- Updated Farmer sendDemand() ---
+let availableWorkers = [];
+
+async function sendDemand() {
+  const task = requiredTask.value,
+        num = +requiredWorkers.value,
+        date = requiredDate.value,
+        time = requiredTime.value,
+        address = requiredAddress.value;
+
+  if (!task || !num || num <= 0 || !date || !time || !address) {
+    alert("⚠ Fill all fields.");
+    return;
+  }
+
+  const user = auth.currentUser;
+  if (!user) { alert("Please login."); return; }
+
+  try {
+    await db.collection('requests').add({
+      farmerUid: user.uid,
+      farmerEmail: user.email,
+      task, num, date, time, address,
+      createdAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+
+    const snapshot = await db.collection('labours').where('task','==',task).get();
+    availableWorkers = [];
+    snapshot.forEach(doc => availableWorkers.push(doc.data()));
+
+    const resDiv = demandResult,
+          selectionDiv = workerSelection,
+          confirmBtn = document.getElementById('confirmSelectionBtn');
+
+    resDiv.classList.remove('hidden');
+    selectionDiv.classList.add('hidden');
+    confirmBtn.classList.add('hidden');
+
+    if (availableWorkers.length === 0) {
+      resDiv.innerHTML = `<strong>❌ No workers available for:</strong> ${task}`;
+      return;
+    }
+
+    // Show worker selection list
+    resDiv.innerHTML = `<strong>✅ ${availableWorkers.length} workers found.</strong><br>
+                        Select up to ${num} workers to send the request:`;
+
+    selectionDiv.innerHTML = availableWorkers.map((w,i) => `
+      <div class="worker-item">
+        <input type="checkbox" id="worker${i}" value="${w.email}" data-name="${w.name}" data-phone="${w.phone}" onchange="limitSelection(${num})">
+        <label for="worker${i}">${w.name} 📞 ${w.phone} ✉ ${w.email}</label>
+      </div>`).join('');
+
+    selectionDiv.classList.remove('hidden');
+    confirmBtn.classList.remove('hidden');
+    confirmBtn.onclick = () => sendSelectedEmails(num, task, date, time, address, user);
+
+  } catch(e) {
+    console.error(e);
+    alert("Error sending request: " + e.message);
+  }
+}
+
+// Limit selection to requested number
+function limitSelection(max) {
+  const checked = document.querySelectorAll('#workerSelection input:checked');
+  if (checked.length > max) {
+    this.checked = false;
+    alert(`⚠ You can select up to ${max} workers only.`);
+  }
+}
+
+async function sendSelectedEmails(num, task, date, time, address, user) {
+  const selected = document.querySelectorAll('#workerSelection input:checked');
+  if (selected.length === 0) { alert("⚠ Select at least 1 worker."); return; }
+
+  const chosen = Array.from(selected).map(cb => ({
+    email: cb.value,
+    name: cb.dataset.name,
+    phone: cb.dataset.phone
+  }));
+
+  // Show selected workers before sending
+  demandResult.innerHTML = `<strong>Request will be sent to:</strong><br>` +
+                           chosen.map(w => `${w.name} 📞 ${w.phone} ✉ ${w.email}`).join('<br>');
+
+  // Send emails
+  const promises = chosen.map(w => {
+    const params = {to_email: w.email, to_name: w.name, task, workers_needed: num, date, time, address, from_email: user.email};
+    return emailjs.send("service_f8gjuxu","template_xesxjic", params);
+  });
+  await Promise.all(promises);
+
+  demandResult.innerHTML += `<br><strong>✅ Emails sent successfully!</strong>`;
+  workerSelection.classList.add('hidden');
+  document.getElementById('confirmSelectionBtn').classList.add('hidden');
+}
+
+auth.onAuthStateChanged(async user=>{
+  if(user){
+    currentUser=user;
+    const u=await db.collection('users').doc(user.uid).get();
+    if(u.exists) showDashboard(u.data().role);
+  }
+});
+</script>
+</body>
+</html>
